@@ -4,7 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.blens.ui.scan.ScanScreen
+import com.blens.ui.navigation.AppNavHost
 import com.blens.ui.theme.BlensTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -15,7 +15,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             BlensTheme {
-                ScanScreen()
+                AppNavHost()
             }
         }
     }

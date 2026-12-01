@@ -53,6 +53,8 @@ class ClassicScanner(
                         source = Source.CLASSIC,
                         timestamp = System.currentTimeMillis(),
                         isLocallyAdministered = MacAddress.isLocallyAdministered(address),
+                        deviceClass = device.bluetoothClass?.toString(),
+                        bondState = device.bondState,
                     )
                 )
             }

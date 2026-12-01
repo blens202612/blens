@@ -3,6 +3,10 @@ name: Build APK
 on:
   push:
     branches: [ "main", "master" ]
+    paths-ignore:
+      - 'docs/**'          # 设计文档不触发构建
+      - '**/*.md'
+      - '.github/**'
   workflow_dispatch:   # 允许在网页上手动点“Run workflow”触发
 
 permissions:

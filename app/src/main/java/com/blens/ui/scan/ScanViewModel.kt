@@ -2,15 +2,16 @@ package com.blens.ui.scan
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blens.core.model.DeviceDetail
 import com.blens.core.model.DeviceIdentity
 import com.blens.core.model.DeviceObservation
 import com.blens.core.model.ScanState
-import com.blens.core.model.Source
 import com.blens.core.parser.AdRecordParser
 import com.blens.data.db.DeviceEntity
 import com.blens.data.repository.DeviceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,18 +22,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** UI 层聚合后的实时设备快照 */
-data class LiveDevice(
-    val fingerprint: String,
-    val name: String?,
-    val address: String,
-    val rssi: Int,
-    val source: Source,
-    val lastSeen: Long,
-)
-
 data class ScanUiState(
-    val devices: List<LiveDevice> = emptyList(),
+    val devices: List<DeviceDetail> = emptyList(),
     val scanState: ScanState = ScanState.IDLE,
 )
 
@@ -49,45 +40,37 @@ class ScanViewModel @Inject constructor(
     private val scanFlow = repository.observations
         .shareIn(viewModelScope, SharingStarted.Lazily, replay = 0)
 
-    private var started = false
+    private var scanJob: Job? = null
+    private var persistJob: Job? = null
+
+    init {
+        // 观察实时设备快照并排序为列表
+        viewModelScope.launch {
+            repository.liveDevices.collect { map ->
+                _uiState.update { it.copy(devices = map.values.sortedByDescending { d -> d.rssi }) }
+            }
+        }
+    }
 
     fun startScan() {
-        if (started) return
-        started = true
-
-        viewModelScope.launch {
-            scanFlow.collect { obs -> aggregate(obs) }
+        if (scanJob?.isActive == true) return
+        _uiState.update { it.copy(scanState = ScanState.STARTING) }
+        scanJob = viewModelScope.launch {
+            scanFlow.collect { obs ->
+                repository.ingest(obs)
+                _uiState.update { it.copy(scanState = ScanState.SCANNING) }
+            }
         }
         // 持久化独立一条流，去重 + 节流；生产可进一步改批量写入
-        viewModelScope.launch {
+        persistJob = viewModelScope.launch {
             scanFlow.debounce(1_500).collect { obs -> persist(obs) }
         }
     }
 
-    private fun aggregate(obs: DeviceObservation) {
-        val parsed = AdRecordParser.parse(obs.record)
-        val identity = DeviceIdentity(
-            name = obs.name ?: parsed.localName,
-            serviceUuids = parsed.serviceUuids,
-            companyId = parsed.companyId,
-            addressType = obs.isLocallyAdministered,
-        )
-        val key = identity.fingerprint()
-        val live = LiveDevice(
-            fingerprint = key,
-            name = identity.name,
-            address = obs.address,
-            rssi = obs.rssi,
-            source = obs.source,
-            lastSeen = obs.timestamp,
-        )
-        _uiState.update { s ->
-            val map = s.devices.associateBy { it.fingerprint } + (key to live)
-            s.copy(
-                devices = map.values.sortedByDescending { it.rssi },
-                scanState = ScanState.SCANNING,
-            )
-        }
+    fun stopScan() {
+        scanJob?.cancel(); scanJob = null
+        persistJob?.cancel(); persistJob = null
+        _uiState.update { it.copy(scanState = ScanState.STOPPED) }
     }
 
     private suspend fun persist(obs: DeviceObservation) {

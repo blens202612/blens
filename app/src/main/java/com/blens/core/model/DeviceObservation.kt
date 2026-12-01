@@ -18,4 +18,6 @@ data class DeviceObservation(
     val source: Source,
     val timestamp: Long,
     val isLocallyAdministered: Boolean,
+    val deviceClass: String? = null,
+    val bondState: Int? = null,
 )

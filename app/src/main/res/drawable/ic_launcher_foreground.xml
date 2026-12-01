@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 放大镜镜圈 -->
+    <path
+        android:pathData="M34,54 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5"
+        android:fillColor="#00000000" />
+
+    <!-- 放大镜手柄 -->
+    <path
+        android:pathData="M69.9,69.9 L75.2,75.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+
+    <!-- 官方蓝牙 logo -->
+    <path
+        android:pathData="M62.26,48.42 L54.84,41.0 L53.54,41.0 L53.54,50.87 L47.57,44.9 L45.74,46.73 L53.0,54.0 L45.74,61.27 L47.57,63.1 L53.54,57.13 L53.54,67.0 L54.84,67.0 L62.26,59.58 L56.67,54.0 Z"
+        android:fillColor="#FFFFFF" />
+</vector>
