@@ -86,9 +86,9 @@ class ClassicScanner(
                         }
                     }
 
-                    BluetoothDevice.ACTION_DISCOVERY_STARTED -> _state.value = ScanState.SCANNING
+                    BluetoothAdapter.ACTION_DISCOVERY_STARTED -> _state.value = ScanState.SCANNING
 
-                    BluetoothDevice.ACTION_DISCOVERY_FINISHED -> windowFinished.trySend(Unit)
+                    BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> windowFinished.trySend(Unit)
 
                     BluetoothAdapter.ACTION_STATE_CHANGED -> {
                         val state = received.getIntExtra(
@@ -106,8 +106,8 @@ class ClassicScanner(
 
         val filter = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_FOUND)
-            addAction(BluetoothDevice.ACTION_DISCOVERY_STARTED)
-            addAction(BluetoothDevice.ACTION_DISCOVERY_FINISHED)
+            addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
+            addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
         }
         ContextCompat.registerReceiver(
