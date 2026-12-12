@@ -36,27 +36,32 @@
             ├── BlensApplication.kt   # @HiltAndroidApp
             ├── MainActivity.kt
             ├── core/
-            │   ├── model/            # DeviceObservation / DeviceIdentity / ScanState
+            │   ├── model/            # DeviceObservation / DeviceIdentity / DeviceKey / SignalTier / ScanState
             │   ├── parser/           # MacAddress(U/L) / AdRecord / Beacon
             │   ├── permissions/      # BluetoothPermissions
-            │   ├── bluetooth/        # BluetoothSource / ClassicScanner / BleScanner /
-            │   │                     # ScanCoordinator / GattManager
-            │   └── di/               # BluetoothModule / DatabaseModule
+            │   ├── bluetooth/        # BluetoothSource / ClassicScanner（发现窗口自动循环）/ BleScanner /
+            │   │                     # ScanCoordinator（状态聚合）/ GattManager（未接线）
+            │   └── di/               # BluetoothModule / DatabaseModule / CoroutineModule
             ├── data/
             │   ├── db/               # DeviceEntity / DeviceDao / AppDatabase
             │   └── repository/       # DeviceRepository
             └── ui/
                 ├── theme/            # Color / Type / Theme
-                ├── scan/             # ScanViewModel / ScanScreen
-                └── detail/           # DetailScreen（占位）
+                ├── scan/             # ScanViewModel / ScanScreen / ScanSortMode / ScanRow /
+                │                     # RssiSmoother / TierTracker / DeviceNameMatcher
+                └── detail/           # DetailScreen / DetailViewModel
 ```
 
 ## 关键设计落地（对应蓝图 P0）
 
-- **设备身份与观测分离**：`DeviceObservation`（瞬时）+ `DeviceIdentity.fingerprint()`（名称 + Service UUID + 公司 ID + U/L 位）合并随机地址轮换的同一设备。
-- **统一接入抽象**：`BluetoothSource` 把经典/BLE 归一化为 `Flow<DeviceObservation>`；`ScanCoordinator` 用 `merge` 合并。
-- **背压与降采样**：`buffer(DROP_OLDEST) + conflate()`；持久化独立一条 `debounce` 流，`shareIn` 保证冷流只启动一次扫描。
-- **GATT 连接状态机**：`GattManager` 信号量限流 + `withTimeout` + `finally { close() }`。
+- **设备身份与观测分离**：`DeviceObservation`（瞬时）+ `DeviceKey`（会话内稳定键）。公共地址入键、随机地址按指纹合并、无名称/无 UUID/无公司 ID 的设备**只按地址分行**（不再把多台匿名设备折叠成一行）。
+- **稳定列表**：信号分"近 / 中 / 远"，档内稳定序；档位变化带 ±5 dBm 迟滞与 30 s 冷却；位置只在 5 s 节拍提交，1 Hz 只刷新数值；滚动/点击自动冻结 3 s，另有排序锁定。
+- **RSSI 平滑**：1 秒窗口均值 + EMA(α=0.2)；详情页只给"近/中/远（估算）"，不承诺米级精度。
+- **失联判定用活跃观测时钟**：经典蓝牙 `PAUSED`（发现窗口约 12 s 的间歇）期间时钟冻结，不会整批判死；失联设备原位灰显、不搬移。
+- **统一接入抽象**：`BluetoothSource` 把经典/BLE 归一化为 `Flow<DeviceObservation>`；`ScanCoordinator` 用 `merge` 合并并聚合各源状态（含 ERROR 上报）。
+- **背压与降采样**：`buffer(DROP_OLDEST) + conflate()`；经典发现窗口 `DISCOVERY_FINISHED` 后自动 4 s 重启。
+- **名称模糊搜索**：前缀/子串/子序列四级评分 + 多词 AND + 命中高亮；退出搜索按锚点设备恢复滚动位置。
+- **GATT 连接状态机**：`GattManager` 信号量限流 + `withTimeout` + `finally { close() }`（当前未接线）。
 - **权限分 SDK**：12+ 用 `BLUETOOTH_SCAN/CONNECT`（`neverForLocation`），6–11 用 `ACCESS_FINE_LOCATION`。
 
 ## 如何运行
@@ -69,11 +74,15 @@
 
 ## 尚未实现（下一里程碑）
 
-- 设备详情页（RSSI 曲线 / 广播 hex 解析 / GATT 浏览器）——见 `ui/detail/DetailScreen.kt` 占位。
-- 厂商识别：Company ID → Bluetooth SIG 公司库、IEEE OUI 离线库。
-- iBeacon/Eddystone 列表化展示（解析逻辑 `BeaconParser` 已就绪）。
-- 设备监控（MATCH_LOST + Foreground Service）。
-- 数据导出、收藏/标签 UI、测试套件。
+- GATT 浏览器：`GattManager` 已就绪但未接线，详情页无连接入口。
+- 厂商识别：Company ID → Bluetooth SIG 公司库、IEEE OUI 离线库（目前仅显示 hex 公司 ID）。
+- 设备监控（MATCH_LOST + Foreground Service）、数据导出、收藏/备注 UI。
+- Eddystone 解析（当前仅 iBeacon）。
+- i18n：新增 UI 仍为中文字面量。
+- 单元测试已写入 `app/src/test`，但本地/CI 尚未跑过（见下）。
+
+> 本轮新增/重构的规格见 `docs/UE-扫描列表稳定性与名称搜索-设计方案-v2.md`，
+> 对抗性复审结论见 `docs/UE-扫描列表稳定性与名称搜索-对抗性复审-v1.md`。
 
 ## 在线构建（GitHub Actions）
 
@@ -86,6 +95,8 @@
 
 ## 说明
 
+- **本轮改动未经编译验证**：开发环境无 JDK / Android SDK / Gradle，仓库也未提交 wrapper。
+  首次在 Android Studio 打开后请先执行 `assembleDebug` 与 `testDebugUnitTest`。
 - 当前 release 关闭混淆；Hilt/Room 使用 kapt（可平滑迁移 KSP）。
 - 扫描类均加 `@SuppressLint("MissingPermission")`，实际运行时由 `ScanScreen` 的权限门先行授权。
 - CI 里通过 `gradle/actions/setup-gradle` 指定 Gradle 8.9，无需在仓库提交 gradle wrapper 二进制。

@@ -1,5 +1,6 @@
 package com.blens.ui.detail
 
+import android.bluetooth.BluetoothDevice
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blens.core.model.DeviceDetail
+import com.blens.core.model.SignalTier
 import com.blens.core.model.Source
 import java.time.Instant
 import java.time.ZoneId
@@ -77,7 +79,7 @@ private fun DetailContent(d: DeviceDetail, modifier: Modifier = Modifier) {
         item { DetailRow("当前 RSSI", "${d.rssi} dBm") }
         item { DetailRow("最强 / 最弱", "${d.rssiMax} dBm / ${d.rssiMin} dBm") }
         item { DetailRow("广播功率 Tx Power", d.txPower?.let { "$it dBm" } ?: "未广播") }
-        item { DetailRow("距离估算", distanceBand(d.rssi)) }
+        item { DetailRow("距离档位（估算，不可跨设备精确比较）", distanceBand(d.rssi)) }
 
         item { SectionTitle("广播数据") }
         item { DetailRow("厂商公司 ID", d.companyId?.let { "0x%04X".format(it) } ?: "未广播") }
@@ -142,16 +144,21 @@ private fun DetailRow(label: String, value: String, mono: Boolean = false) {
 }
 
 private fun bondStateText(state: Int?): String = when (state) {
-    10 -> "未配对 (BOND_NONE)"
-    11 -> "配对中 (BOND_BONDING)"
-    12 -> "已配对 (BOND_BONDED)"
+    BluetoothDevice.BOND_NONE -> "未配对 (BOND_NONE)"
+    BluetoothDevice.BOND_BONDING -> "配对中 (BOND_BONDING)"
+    BluetoothDevice.BOND_BONDED -> "已配对 (BOND_BONDED)"
     else -> "—"
 }
 
+/**
+ * 只给"近 / 中 / 远"的定性档位。
+ * RSSI 受发射功率、天线、遮挡影响很大，给出"约 1m / 1~5m"属于假精度（见复审 L1）。
+ */
 private fun distanceBand(rssi: Int): String = when {
-    rssi >= -55 -> "近（约 1m 内）"
-    rssi >= -70 -> "中（约 1~5m）"
-    else -> "远（约 5m 以上）"
+    rssi <= SignalTier.RSSI_UNKNOWN -> "未知（未上报信号强度）"
+    rssi >= SignalTier.BOUNDARY_NEAR -> "近（估算）"
+    rssi >= SignalTier.BOUNDARY_MEDIUM -> "中（估算）"
+    else -> "远（估算）"
 }
 
 private fun fmt(ts: Long): String =

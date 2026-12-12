@@ -4,6 +4,7 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import com.blens.core.bluetooth.BleScanner
+import com.blens.core.bluetooth.BluetoothSource
 import com.blens.core.bluetooth.ClassicScanner
 import com.blens.core.bluetooth.GattManager
 import com.blens.core.bluetooth.ScanCoordinator
@@ -13,6 +14,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -32,14 +34,18 @@ object BluetoothModule {
 
     @Provides
     @Singleton
-    fun provideBleScanner(adapter: BluetoothAdapter?): BleScanner = BleScanner(adapter)
+    fun provideBleScanner(
+        @ApplicationContext context: Context,
+        adapter: BluetoothAdapter?,
+    ): BleScanner = BleScanner(context, adapter)
 
     @Provides
     @Singleton
     fun provideScanCoordinator(
         classic: ClassicScanner,
         ble: BleScanner,
-    ): ScanCoordinator = ScanCoordinator(setOf(classic, ble))
+        @ApplicationScope scope: CoroutineScope,
+    ): ScanCoordinator = ScanCoordinator(setOf<BluetoothSource>(classic, ble), scope)
 
     @Provides
     @Singleton

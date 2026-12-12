@@ -12,6 +12,9 @@ interface DeviceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(device: DeviceEntity)
 
+    @Query("SELECT * FROM devices WHERE fingerprint = :fingerprint LIMIT 1")
+    suspend fun findByFingerprint(fingerprint: String): DeviceEntity?
+
     @Query("SELECT * FROM devices ORDER BY lastSeen DESC")
     fun observeAll(): Flow<List<DeviceEntity>>
 
