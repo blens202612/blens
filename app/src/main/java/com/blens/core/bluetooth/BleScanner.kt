@@ -59,9 +59,10 @@ class BleScanner(
 
         val adapterStateReceiver = object : BroadcastReceiver() {
             override fun onReceive(receiverContext: Context?, intent: Intent?) {
-                val action = intent?.action ?: return
-                if (action != BluetoothAdapter.ACTION_STATE_CHANGED) return
-                val state = intent.getIntExtra(
+                // 注意：`intent?.action ?: return` 不会建立非空智能转换，必须先取非空局部量
+                val received = intent ?: return
+                if (received.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
+                val state = received.getIntExtra(
                     BluetoothAdapter.EXTRA_STATE,
                     BluetoothAdapter.ERROR,
                 )
