@@ -1,8 +1,9 @@
-name: Build APK
+name: Build & Release APK
 
 on:
   push:
     branches: [ "main", "master" ]
+    tags: [ "v*" ]
     paths-ignore:
       - 'docs/**'          # 设计文档不触发构建
       - '**/*.md'
@@ -10,11 +11,11 @@ on:
   workflow_dispatch:   # 允许在网页上手动点“Run workflow”触发
 
 permissions:
-  contents: read
+  contents: write      # 推送 tag 时需要创建 GitHub Release
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build, test & release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -36,6 +37,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Unit tests
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
+
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
 
@@ -45,3 +49,22 @@ jobs:
           name: bluetooth-lens-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          NOTES="docs/release-notes/${GITHUB_REF_NAME}.md"
+          if [ -f "$NOTES" ]; then
+            gh release create "${GITHUB_REF_NAME}" \
+              app/build/outputs/apk/debug/app-debug.apk \
+              --title "蓝牙透镜 ${GITHUB_REF_NAME}" \
+              --notes-file "$NOTES"
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              app/build/outputs/apk/debug/app-debug.apk \
+              --title "蓝牙透镜 ${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi
