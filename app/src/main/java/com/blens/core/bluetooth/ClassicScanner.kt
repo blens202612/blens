@@ -86,9 +86,11 @@ class ClassicScanner(
                         }
                     }
 
-                    BluetoothDevice.ACTION_DISCOVERY_STARTED -> _state.value = ScanState.SCANNING
+                    // 注意：DISCOVERY_STARTED / DISCOVERY_FINISHED 是 BluetoothAdapter 的常量，
+                    // 不是 BluetoothDevice 的（ACTION_FOUND 才是 BluetoothDevice 的）。
+                    BluetoothAdapter.ACTION_DISCOVERY_STARTED -> _state.value = ScanState.SCANNING
 
-                    BluetoothDevice.ACTION_DISCOVERY_FINISHED -> windowFinished.trySend(Unit)
+                    BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> windowFinished.trySend(Unit)
 
                     BluetoothAdapter.ACTION_STATE_CHANGED -> {
                         val state = received.getIntExtra(
@@ -106,8 +108,8 @@ class ClassicScanner(
 
         val filter = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_FOUND)
-            addAction(BluetoothDevice.ACTION_DISCOVERY_STARTED)
-            addAction(BluetoothDevice.ACTION_DISCOVERY_FINISHED)
+            addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
+            addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
         }
         ContextCompat.registerReceiver(

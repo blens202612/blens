@@ -39,11 +39,17 @@ class RssiSmoother(
         return value?.roundToInt()
     }
 
-    fun all(): Map<String, Int> = buildMap {
+    /**
+     * 不能用 `buildMap { }`：它的 receiver 自带 `entries` 属性，会把本类的同名
+     * 字段遮蔽掉，导致 `entry.ema/count/sum` 全部变成 Unresolved reference（CI 曾报此错）。
+     */
+    fun all(): Map<String, Int> {
+        val result = HashMap<String, Int>(entries.size)
         for ((key, entry) in entries) {
             val value = entry.ema ?: if (entry.count > 0) entry.sum / entry.count else null
-            if (value != null) put(key, value.roundToInt())
+            if (value != null) result[key] = value.roundToInt()
         }
+        return result
     }
 
     fun reset() = entries.clear()
