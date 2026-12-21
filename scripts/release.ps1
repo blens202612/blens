@@ -32,6 +32,17 @@ function Invoke-Git {
     if ($LASTEXITCODE -ne 0) { throw "git $($GitArgs -join ' ') failed with exit code $LASTEXITCODE" }
 }
 
+# Some machines route git through a local proxy that may be offline while direct egress works.
+# First try the configured route, then fall back to direct + SChannel without revocation check.
+function Push-Ref {
+    param([Parameter(Mandatory = $true)][string]$Ref)
+    & git push origin $Ref
+    if ($LASTEXITCODE -eq 0) { return }
+    Write-Output "push $Ref failed on configured route; retrying direct"
+    & git -c http.proxy= -c http.sslBackend=schannel -c http.schannelCheckRevoke=false push origin $Ref
+    if ($LASTEXITCODE -ne 0) { throw "push $Ref failed on direct route as well" }
+}
+
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
 
@@ -81,8 +92,7 @@ Invoke-Git -GitArgs @('tag', '-a', "v$Version", '-m', "release v$Version")
 # This machine reaches GitHub only with the SChannel TLS backend (see docs/RELEASE-PROCESS.md).
 & git config --local http.sslBackend schannel
 
-Invoke-Git -GitArgs @('push', 'origin', 'main')
-Invoke-Git -GitArgs @('push', 'origin', "v$Version")
-
+Push-Ref -Ref 'main'
+Push-Ref -Ref "v$Version"
 Write-Output "Pushed v$Version. CI will run unit tests, build the APK and publish the release."
 Write-Output "Watch: https://github.com/blens202612/blens/actions"
