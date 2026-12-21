@@ -1,0 +1,4 @@
+<resources>
+    <!-- debug 变体覆盖主资源，避免与正式包同名造成混淆 -->
+    <string name="app_name">蓝牙透镜 调试</string>
+</resources>

@@ -98,5 +98,6 @@
 - **本轮改动未经编译验证**：开发环境无 JDK / Android SDK / Gradle，仓库也未提交 wrapper。
   首次在 Android Studio 打开后请先执行 `assembleDebug` 与 `testDebugUnitTest`。
 - 当前 release 关闭混淆；Hilt/Room 使用 kapt（可平滑迁移 KSP）。
+- **包名**：调试包为 `com.blens.debug`（可与正式包 `com.blens` 共存），正式包为 `com.blens`（需正式签名）。
 - 扫描类均加 `@SuppressLint("MissingPermission")`，实际运行时由 `ScanScreen` 的权限门先行授权。
 - CI 里通过 `gradle/actions/setup-gradle` 指定 Gradle 8.9，无需在仓库提交 gradle wrapper 二进制。

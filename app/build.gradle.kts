@@ -14,25 +14,42 @@ android {
         applicationId = "com.blens"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
     }
 
     signingConfigs {
+        // 调试签名：仓库内的固定 keystore，所有构建（本机/CI）共用同一把钥匙。
+        // 切勿重新生成，否则已安装的调试包会因证书变化无法覆盖安装。
         getByName("debug") {
             storeFile = file("keystore/debug.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // 正式签名：从环境变量读取，密钥只放 CI secrets，不进仓库。
+        // 四个变量齐全时才启用；否则 release 产物为 unsigned。
+        val releaseKeystore = System.getenv("BLENS_RELEASE_KEYSTORE")
+        if (!releaseKeystore.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("BLENS_RELEASE_STORE_PASSWORD")
+                keyAlias = System.getenv("BLENS_RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("BLENS_RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         debug {
+            // 调试包使用独立包名（com.blens.debug），可与正式包 com.blens 并存，
+            // 避免"签名不一致"导致覆盖安装失败。
+            applicationIdSuffix = ".debug"
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
             isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

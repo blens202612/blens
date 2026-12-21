@@ -70,8 +70,33 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/release.ps1 -Versi
 | 仓库地址 | 已迁移：`https://github.com/blens202612/blens.git`（旧 `hqs93/blens` 会 301） |
 | CI 查询 | 仓库为 public，可用 `api.github.com` 匿名查询 runs / releases |
 
-## 7. 待补的正式化事项
+## 7. 签名策略（v0.2.1 起）
 
-- **签名**：目前 Release 资产是 debug 签名 APK，仅内测；正式分发前需配置 release keystore（放 CI secrets），并把 `signingConfig` 接到 release buildType。
-- **release 构建**：目前只构建 debug；正式化后增加 `assembleRelease` 并上传 `app-release.apk`。
-- **版本自检**：可在 CI 增加一步用 `aapt2 dump badging` 校验 APK 的 `versionName/versionCode` 与 tag 一致。
+**两把钥匙、两个包名**，从根上消除"签名不一致 / 覆盖安装失败"：
+
+| 变体 | applicationId | 包名/应用名 | 签名 | 用途 |
+|---|---|---|---|---|
+| debug | `com.blens.debug` | 蓝牙透镜 调试 | 仓库 `app/keystore/debug.keystore`（固定） | 日常开发、CI 产物、内测 |
+| release | `com.blens` | 蓝牙透镜 | CI secrets 中的正式 keystore（未配置则 unsigned） | 对外分发 |
+
+要点：
+
+1. **debug 包名带 `.debug` 后缀**，与手机里可能已存在的 `com.blens` 可以共存，互不覆盖。
+2. **仓库内 debug keystore 是固定身份**：任何重新生成都会导致已装调试包无法更新。CI 用 `DEBUG_CERT_SHA256`
+   钉住指纹（当前 `EBB13960…00958C34`），指纹不符直接构建失败。
+3. **正式签名只走 CI secrets**，四个变量：
+   - `BLENS_RELEASE_KEYSTORE_BASE64`：keystore 文件的 base64
+   - `BLENS_RELEASE_STORE_PASSWORD`
+   - `BLENS_RELEASE_KEY_ALIAS`
+   - `BLENS_RELEASE_KEY_PASSWORD`
+   - 可选 `BLENS_RELEASE_CERT_SHA256`：正式证书指纹，配置后 CI 会校验 release APK 的签名证书。
+   未配置时 `assembleRelease` 产出 unsigned 包，且 Release 资产回退为调试包并在发布日志中标注。
+4. 在手机上升级旧版（`com.blens`，旧钥匙签名）**只能**：卸载旧包 → 安装正式包；
+   或直接安装调试包（`com.blens.debug`，不冲突）。
+
+## 8. 待补的正式化事项
+
+- **正式 keystore**：需要一次性生成并保存到 secrets（生成后必须长期保管，丢失则无法更新已发布用户）。
+- **release 构建优化**：正式分发前再开启混淆/资源压缩，并做一次回归。
+- **CI 版本自检**（可选）：用 `aapt2 dump badging` 校验 APK 的 `versionName/versionCode` 与 tag 一致。
+
